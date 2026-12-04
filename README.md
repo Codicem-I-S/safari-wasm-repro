@@ -1,5 +1,7 @@
 # Safari 27.2: Kotlin/Wasm development build draws no text unless a Skiko import goes through JS
 
+Reported as [WebKit bug 334387](https://bugs.webkit.org/show_bug.cgi?id=334387).
+
 A Compose Multiplatform 1.13 app, compiled with Kotlin/Wasm, links two WebAssembly modules: the app's own module
 (WasmGC) and Skiko, an Emscripten build of Skia. The app module imports Skiko's exports directly, so the calls go
 from Wasm to Wasm without JavaScript in between.
