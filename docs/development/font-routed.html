@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Safari Wasm repro</title>
+    <style>
+        html, body { margin: 0; height: 100%; }
+        #log { position: fixed; left: 0; right: 0; bottom: 0; max-height: 50%; overflow: auto; margin: 0; padding: 8px;
+               background: #fff8e1; color: #000; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; z-index: 10; }
+    </style>
+    <script>
+        const started = performance.now();
+        const log = (line) => {
+            const el = document.getElementById("log") ?? document.documentElement.appendChild(Object.assign(document.createElement("pre"), { id: "log" }));
+            el.textContent += `[${Math.round(performance.now() - started)} ms] ${line}\n`;
+        };
+        const describe = (e) => (e && (e.stack || e.message)) ? `${e.message ?? ""}\n${e.stack ?? ""}` : String(e);
+        log(navigator.userAgent);
+        addEventListener("error", (ev) => log("ERROR " + ev.message + "\n" + describe(ev.error)));
+        addEventListener("unhandledrejection", (ev) => log("REJECTION " + describe(ev.reason)));
+        const consoleError = console.error.bind(console);
+        console.error = (...args) => { log("CONSOLE.ERROR " + args.map(describe).join(" ")); consoleError(...args); };
+        const consoleLog = console.log.bind(console);
+        console.log = (...args) => { if (String(args[0]).startsWith("[repro]")) log(args.join(" ")); consoleLog(...args); };
+
+        let frames = 0;
+        const raf = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = (callback) => raf((time) => {
+            frames++;
+            try { callback(time); } catch (e) { log(`EXCEPTION IN FRAME ${frames}: ${describe(e)}`); throw e; }
+        });
+
+        const canvases = (root) => [...root.querySelectorAll("*")].flatMap((el) => el.tagName === "CANVAS" ? [el] : el.shadowRoot ? canvases(el.shadowRoot) : []);
+        const status = () => canvases(document).map((c) => {
+            const gl = c.getContext("webgl2");
+            return `${c.width}x${c.height} webgl2=${gl ? `lost=${gl.isContextLost()} error=${gl.getError()}` : "none"}`;
+        }).join(", ") || "none";
+        addEventListener("DOMContentLoaded", () => log("DOMContentLoaded"));
+        addEventListener("load", () => log("load"));
+        for (const after of [1000, 3000, 6000]) setTimeout(() => log(`frames=${frames} canvases: ${status()}`), after);
+    </script>
+    <script type="application/javascript" src="font-routed.js" defer></script>
+</head>
+<body></body>
+</html>
